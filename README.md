@@ -85,3 +85,10 @@ Cost uses $0.30 / $2.50 per million tokens (gemini-3.5-flash-lite list price).
 | 29: chicken biryani for two | FAIL | no preview |
 | 30: jain food, gluten free | pass |  |
 
+
+## Live demo
+https://twiggy-genie-natx.onrender.com (MCP endpoint: /mcp)
+
+Test login: demo@twiggy.test / demo-pass-123
+
+Note: the free server sleeps when idle, so the first load can be slow. New accounts and orders are lost when it restarts.
