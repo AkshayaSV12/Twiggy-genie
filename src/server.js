@@ -12,6 +12,7 @@ const item = z.object({ dish_id: z.string(), restaurant_id: z.string(), name: z.
 const cartOut = { items: z.array(item), total: z.number() };
 const orderOut = { order_id: z.string(), status: z.string(), total: z.number() };
 const allergens = z.array(z.string()).optional();
+const diet = z.enum(['veg', 'jain']).optional(); // can only make the profile stricter
 function mcp(uid) {
   const s = new McpServer({ name: 'twiggy', version: '1.0.0' });
   const tool = (name, description, inputSchema, outputSchema, fn) =>
@@ -24,9 +25,9 @@ function mcp(uid) {
         return { isError: true, content: [{ type: 'text', text: e instanceof c.Rule ? e.message : 'Internal error' }] };
       }
     });
-  tool('search_restaurants', 'Search dishes in open restaurants, filtered for user diet and allergens.', { query: z.string().optional(), cuisine: z.string().optional(), veg: z.boolean().optional(), max_price: z.number().optional(), min_rating: z.number().optional(), max_eta_min: z.number().optional(), min_spice: z.number().optional(), exclude_allergens: allergens }, { results: z.array(item) }, a => c.search(uid, a));
+  tool('search_restaurants', 'Search dishes in open restaurants, filtered for user diet and allergens.', { query: z.string().optional(), cuisine: z.string().optional(), veg: z.boolean().optional(), max_price: z.number().optional(), min_rating: z.number().optional(), max_eta_min: z.number().optional(), min_spice: z.number().optional(), exclude_allergens: allergens, diet }, { results: z.array(item) }, a => c.search(uid, a));
   tool('get_menu', 'Safe dishes of one restaurant.', { restaurant_id: z.string() }, { open: z.boolean(), items: z.array(item) }, a => c.menu(uid, a.restaurant_id));
-  tool('add_to_cart', 'Set quantity of a dish (0 removes).', { dish_id: z.string(), qty: z.number().int().min(0).max(20), exclude_allergens: allergens }, cartOut, a => c.addToCart(uid, a));
+  tool('add_to_cart', 'Set quantity of a dish (0 removes).', { dish_id: z.string(), qty: z.number().int().min(0).max(20), exclude_allergens: allergens, diet }, cartOut, a => c.addToCart(uid, a));
   tool('view_cart', 'Show the cart.', {}, cartOut, () => c.cart(uid));
   tool('preview_order', 'Preview the order. Show it and wait for yes.', {}, { ...cartOut, confirmation_id: z.string(), over_budget: z.boolean(), needs_high_value_confirmation: z.boolean() }, () => c.preview(uid));
   tool('place_order', 'Place a previewed order after the user says yes.', { confirmation_id: z.string(), confirm_high_value: z.boolean().optional() }, orderOut, a => c.place(uid, a));
@@ -83,6 +84,24 @@ const api = (fn) => (req, res) => {
 const num = v => v === undefined ? undefined : Number(v);
 app.get('/api/restaurants/search', api((u, { query: q }) => c.search(u, { query: q.query && String(q.query), cuisine: q.cuisine && String(q.cuisine), veg: q.veg === 'true', max_price: num(q.max_price), min_rating: num(q.min_rating), max_eta_min: num(q.max_eta_min), min_spice: num(q.min_spice) })));
 app.get('/api/restaurants/:id/menu', api((u, r) => c.menu(u, r.params.id)));
+app.get('/api/usual', api(u => c.usual(u) ?? {}));
+// Live tracking: Server-Sent Events, one message per status change.
+app.get('/api/orders/:id/stream', (req, res) => {
+  const uid = userFor(req.headers.authorization?.replace(/^Bearer /, ''));
+  if (!uid) return res.status(401).json({ error: 'Unauthorized' });
+  let last, timer;
+  const push = () => {
+    const o = c.track(uid, req.params.id);
+    if (o.status !== last) res.write(`data: ${JSON.stringify(o)}\n\n`);
+    last = o.status;
+    if (['DELIVERED', 'CANCELLED'].includes(o.status)) { clearInterval(timer); res.end(); }
+  };
+  try { c.track(uid, req.params.id); } catch { return res.status(404).json({ error: 'Order not found' }); }
+  res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-cache' });
+  timer = setInterval(push, 3000);
+  res.on('close', () => clearInterval(timer));
+  push();
+});
 app.get('/api/cart', api(u => c.cart(u)));
 app.post('/api/cart', api((u, r) => c.addToCart(u, { dish_id: String(r.body.dish_id), qty: r.body.qty })));
 app.post('/api/orders/preview', api(u => c.preview(u)));
@@ -94,9 +113,9 @@ function loadSession(token) {
   const row = db.prepare('SELECT data FROM sessions WHERE token=?').get(sha(token));
   if (!row) return newSession();
   const d = JSON.parse(row.data);
-  return { ...d, exclude: new Set(d.exclude) };
+  return { ...newSession(), ...d, exclude: new Set(d.exclude) };
 }
-const saveSession = (token, s) => db.prepare('INSERT OR REPLACE INTO sessions VALUES(?,?)').run(sha(token), JSON.stringify({ history: s.history, exclude: [...s.exclude], pending: s.pending }));
+const saveSession = (token, s) => db.prepare('INSERT OR REPLACE INTO sessions VALUES(?,?)').run(sha(token), JSON.stringify({ ...s, busy: false, exclude: [...s.exclude] }));
 // Public demo login for judges.
 if (!db.prepare('SELECT 1 FROM users WHERE email=?').get('demo@twiggy.test')) {
   const salt = randomBytes(16).toString('hex');
@@ -116,7 +135,7 @@ app.post('/api/chat', async (req, res) => {
   let client;
   try {
     client = await connect(`http://127.0.0.1:${process.env.PORT || 3000}/mcp`, token);
-    if (text) await chat({ client, session, text, emit });
+    if (text) await chat({ client, session, text, emit, past: c.usual(userFor(token)) });
     emit({ type: 'cart', out: (await client.callTool({ name: 'view_cart', arguments: {} })).structuredContent });
   } catch (e) {
     console.error(e);

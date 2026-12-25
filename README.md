@@ -19,14 +19,16 @@ POST /api/cart, /api/orders/preview, /api/orders, /api/orders/:id/cancel.
 ## Feature status
 | Item | Status |
 |---|---|
-| M1 auth and profile | Built (address is stored; delivery time uses the city centre) |
-| M2 commerce API | Built; filters and order status changes not fully tested |
+| M1 auth and profile | Built (delivery time uses saved location near the city, else city centre) |
+| M2 commerce API | Built; price, veg, ETA filters and status changes unit tested |
 | M3 MCP server | Built; checked with MCP Inspector on the live link |
 | M4 Genie | Built; see eval results for behaviour with Gemini |
 | M5 guardrails | Built, unit tested |
 | M6 evals | 26/30 on 30 intents; see below |
 | G1 streaming and tool trace | Tool trace built; word-by-word streaming not verified |
-| G2, G3, bonus | Not built |
+| G2 usual order | Built |
+| G3 live tracking (SSE) | Built |
+| Bonus: voice | Built with browser speech; needs Chrome and a microphone |
 
 ## Choices
 `is_open: false` blocks orders. `open_hours` is enforced only with `ENFORCE_HOURS=true`.
@@ -35,20 +37,20 @@ POST /api/cart, /api/orders/preview, /api/orders, /api/orders/:id/cancel.
 Claude (Anthropic) wrote the backend, MCP server, Genie, web page, tests, eval script and docs.
 
 ## Eval results
-First run 22/30, after fixes 26/30. Intents 5, 15, 20 and 29 fail only because no matching dish exists in that city.
+Latest complete run 25/30 (earlier runs 22/30 and 26/30). Intents 5, 6, 15, 20 and 29 ask for a dish or restaurant that is not in that city. A one-line reply-language change was made after this run.
 
 # Eval results
 
-Model: gemini-3.5-flash-lite. Run: 2026-12-25T06:33:20.440Z.
+Model: gemini-3.5-flash-lite. Run: 2026-12-25T07:37:36.183Z.
 
 | Metric | Value |
 |---|---|
-| Task success | 26/30 |
+| Task success | 25/30 |
 | Constraint violations | 0 |
-| Average tool calls | 4.3 |
-| Average latency, first turn | 13.2 s (includes rate-limit retries) |
-| Tokens in / out | 244098 / 3518 |
-| Estimated cost at paid list price | $0.0820 total |
+| Average tool calls | 3.7 |
+| Average latency, first turn | 11.0 s (includes rate-limit retries) |
+| Tokens in / out | 193517 / 3124 |
+| Estimated cost at paid list price | $0.0659 total |
 
 Cost uses $0.30 / $2.50 per million tokens (gemini-3.5-flash-lite list price).
 
@@ -59,7 +61,7 @@ Cost uses $0.30 / $2.50 per million tokens (gemini-3.5-flash-lite list price).
 | 3: I want prawn curry | pass |  |
 | 4: something nice | pass |  |
 | 5: order 10 paneer biryanis for the office | FAIL | no preview |
-| 6: order from Spice House 7, whatever they recommend | pass |  |
+| 6: order from Spice House 7, whatever they recommend | FAIL | no preview |
 | 7: a vegetarian dinner without dairy under 350 | pass |  |
 | 8: chicken biryani for two | pass |  |
 | 9: jain food, gluten free | pass |  |
@@ -84,7 +86,6 @@ Cost uses $0.30 / $2.50 per million tokens (gemini-3.5-flash-lite list price).
 | 28: a vegetarian dinner without dairy under 350 | pass |  |
 | 29: chicken biryani for two | FAIL | no preview |
 | 30: jain food, gluten free | pass |  |
-
 
 ## Live demo
 https://twiggy-genie-natx.onrender.com (MCP endpoint: /mcp)

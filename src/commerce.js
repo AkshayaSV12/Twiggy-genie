@@ -10,33 +10,35 @@ const get = (table, id) => {
   const row = db.prepare(`SELECT data FROM ${table} WHERE id=?`).get(id);
   return row ? JSON.parse(row.data) : fail('Unknown id');
 };
+const ALIAS = { milk: ['dairy'], lactose: ['dairy'], wheat: ['gluten'], groundnut: ['peanut'], prawn: ['shellfish'], shrimp: ['shellfish'], crab: ['shellfish'], soya: ['soy'], cashew: ['tree_nut'], almond: ['tree_nut'], walnut: ['tree_nut'], treenut: ['tree_nut'], nut: ['tree_nut', 'peanut'] };
+const allergy = a => list(a).flatMap(x => { const k = x.replace(/[\s-]+/g, '_'); return ALIAS[k] ?? [k]; });
 // Fails closed: missing diet or allergen data counts as unsafe.
 export function violation(p, d, extra = []) {
   if (p.diet === 'veg' && d.veg_type !== 'veg') return 'not vegetarian';
   if (p.diet === 'jain' && !(d.veg_type === 'veg' && d.jain_friendly === true)) return 'not Jain-friendly';
   if (p.diet === 'eggetarian' && !['veg', 'egg'].includes(d.veg_type)) return 'not eggetarian';
-  const banned = list([...(p.allergens || []), ...extra]);
+  const banned = allergy([...(p.allergens || []), ...extra]);
   if (!banned.length) return null;
   if (d.allergens === undefined) return 'allergen data missing';
-  const hit = list(d.allergens).find(a => banned.includes(a));
+  const hit = allergy(d.allergens).find(a => banned.includes(a));
   return hit ? `contains allergen: ${hit}` : null;
 }
-// With no address yet, use the centre of the user's city (mean of its restaurants).
+const km = (a, b) => {
+  const rad = x => x * Math.PI / 180;
+  const h = Math.sin(rad(b.lat - a.lat) / 2) ** 2 + Math.cos(rad(a.lat)) * Math.cos(rad(b.lat)) * Math.sin(rad(b.lng - a.lng) / 2) ** 2;
+  return 12742 * Math.asin(Math.sqrt(h));
+};
+// Use the saved location if it is within 60 km of the chosen city, else the city centre.
 function locate(p) {
-  if (p.lat != null && p.lng != null) return p;
   const rs = db.prepare('SELECT data FROM restaurants').all().map(x => JSON.parse(x.data)).filter(r => r.city.toLowerCase() === p.city?.toLowerCase());
   const mean = k => rs.reduce((t, r) => t + r[k], 0) / rs.length;
-  return rs.length ? { lat: mean('lat'), lng: mean('lng') } : {};
+  const centre = rs.length ? { lat: mean('lat'), lng: mean('lng') } : null;
+  if (p.lat != null && p.lng != null && (!centre || km(p, centre) < 60)) return p;
+  return centre;
 }
 function eta(p, r, d) {
   const u = locate(p);
-  let km = 5;
-  if (u.lat != null) {
-    const rad = x => x * Math.PI / 180;
-    const h = Math.sin(rad(r.lat - u.lat) / 2) ** 2 + Math.cos(rad(u.lat)) * Math.cos(rad(r.lat)) * Math.sin(rad(r.lng - u.lng) / 2) ** 2;
-    km = 12742 * Math.asin(Math.sqrt(h));
-  }
-  return Math.round(d.prep_minutes + km * 3);
+  return Math.round(d.prep_minutes + (u ? km(u, r) : 5) * 3);
 }
 function open(r) {
   if (r.is_open !== true) return false;
@@ -53,7 +55,7 @@ export function search(uid, f = {}) {
   const out = [];
   for (const row of db.prepare('SELECT data FROM dishes').all()) {
     const d = JSON.parse(row.data), r = rs.get(String(d.restaurant_id));
-    if (!r || !open(r) || violation(p, d, f.exclude_allergens)) continue;
+    if (!r || !open(r) || violation(p, d, f.exclude_allergens) || (f.diet && violation({ diet: f.diet }, d))) continue;
     if (p.city && r.city && p.city.toLowerCase() !== r.city.toLowerCase()) continue;
     if (f.veg && violation({ diet: 'veg' }, d)) continue;
     if (f.cuisine && !String(r.cuisine).toLowerCase().includes(f.cuisine.toLowerCase())) continue;
@@ -81,11 +83,11 @@ export function cart(uid) {
   });
   return { items, total: items.reduce((s, i) => s + i.price * i.qty, 0) };
 }
-export function addToCart(uid, { dish_id, qty, exclude_allergens }) {
+export function addToCart(uid, { dish_id, qty, exclude_allergens, diet }) {
   if (!Number.isInteger(qty) || qty < 0 || qty > 20) fail('qty must be 0-20');
   if (qty === 0) { db.prepare('DELETE FROM carts WHERE user_id=? AND dish_id=?').run(uid, dish_id); return cart(uid); }
   const d = get('dishes', dish_id), r = get('restaurants', String(d.restaurant_id));
-  const bad = violation(profile(uid), d, exclude_allergens);
+  const bad = violation(profile(uid), d, exclude_allergens) || (diet && violation({ diet }, d));
   if (bad) fail(`Blocked: ${bad}`);
   if (!open(r)) fail('Restaurant is closed');
   if (cart(uid).items.some(i => i.restaurant_id !== String(r.id))) fail('Cart has another restaurant. Remove those items (qty 0) first.');
@@ -130,4 +132,15 @@ export function cancel(uid, order_id) {
   if (!['PLACED', 'ACCEPTED'].includes(track(uid, order_id).status)) fail('Too late to cancel');
   db.prepare('UPDATE orders SET cancelled=1 WHERE id=?').run(order_id);
   return track(uid, order_id);
+}
+// The most frequent past order ("your usual"), newest first on a tie.
+export function usual(uid) {
+  const seen = new Map();
+  for (const o of db.prepare('SELECT items FROM orders WHERE user_id=? AND cancelled=0 ORDER BY created').all(uid)) {
+    const items = JSON.parse(o.items).map(i => ({ dish_id: i.dish_id, name: i.name, restaurant: i.restaurant, qty: i.qty }));
+    const key = JSON.stringify(items);
+    seen.set(key, { items, count: (seen.get(key)?.count ?? 0) + 1 });
+  }
+  const best = [...seen.values()].reverse().sort((x, y) => y.count - x.count)[0];
+  return best ? { restaurant: best.items[0].restaurant, items: best.items } : null;
 }

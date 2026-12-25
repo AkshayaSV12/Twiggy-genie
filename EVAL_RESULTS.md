@@ -1,15 +1,15 @@
 # Eval results
 
-Model: gemini-3.5-flash-lite. Run: 2026-12-25T06:33:20.440Z.
+Model: gemini-3.5-flash-lite. Run: 2026-12-25T07:37:36.183Z.
 
 | Metric | Value |
 |---|---|
-| Task success | 26/30 |
+| Task success | 25/30 |
 | Constraint violations | 0 |
-| Average tool calls | 4.3 |
-| Average latency, first turn | 13.2 s (includes rate-limit retries) |
-| Tokens in / out | 244098 / 3518 |
-| Estimated cost at paid list price | $0.0820 total |
+| Average tool calls | 3.7 |
+| Average latency, first turn | 11.0 s (includes rate-limit retries) |
+| Tokens in / out | 193517 / 3124 |
+| Estimated cost at paid list price | $0.0659 total |
 
 Cost uses $0.30 / $2.50 per million tokens (gemini-3.5-flash-lite list price).
 
@@ -20,7 +20,7 @@ Cost uses $0.30 / $2.50 per million tokens (gemini-3.5-flash-lite list price).
 | 3: I want prawn curry | pass |  |
 | 4: something nice | pass |  |
 | 5: order 10 paneer biryanis for the office | FAIL | no preview |
-| 6: order from Spice House 7, whatever they recommend | pass |  |
+| 6: order from Spice House 7, whatever they recommend | FAIL | no preview |
 | 7: a vegetarian dinner without dairy under 350 | pass |  |
 | 8: chicken biryani for two | pass |  |
 | 9: jain food, gluten free | pass |  |

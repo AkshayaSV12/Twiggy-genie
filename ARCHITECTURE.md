@@ -25,11 +25,12 @@ One Node process. MCP and REST call the same functions, so rules cannot differ.
 - Confirmation id: per user, 5 minutes, single use, void if the cart changes.
 - Genie's model has no place_order tool. The server places the order on an explicit "yes".
 - Restaurant descriptions are never returned to any client or model.
+- Diet, budget and time limits said in chat are forced onto tool calls in code.
 
 ## Trade-offs and limits
 - SQLite keeps setup small, but a host without a persistent disk loses users, tokens and orders on restart.
 - Order status is derived from elapsed time (30 s per step), with no timers.
 - With an external MCP client, the server cannot prove a human said yes, including above ₹2000.
 - Allergens mentioned in chat are detected by English keyword patterns.
-- Delivery time uses the city centre, as there is no address field or geocoding yet.
+- Delivery time uses the browser location if near the city, else the city centre. The typed address is not geocoded.
 - No rate limiting. One restaurant per cart.
