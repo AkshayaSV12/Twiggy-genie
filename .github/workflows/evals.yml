@@ -1,0 +1,24 @@
+name: evals
+on: workflow_dispatch
+permissions:
+  contents: write
+jobs:
+  evals:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm ci
+      - run: npm test
+      - run: node scripts/eval.js
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+      - run: |
+          cat EVAL_RESULTS.md >> "$GITHUB_STEP_SUMMARY"
+          git config user.name github-actions
+          git config user.email github-actions@users.noreply.github.com
+          git add EVAL_RESULTS.md
+          git commit -m "Add eval results"
+          git push
