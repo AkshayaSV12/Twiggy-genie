@@ -1,4 +1,4 @@
-# Twiggy Genie
+﻿# Twiggy Genie
 Food ordering through MCP tools, with a web agent.
 
 ## Setup
@@ -20,12 +20,12 @@ POST /api/cart, /api/orders/preview, /api/orders, /api/orders/:id/cancel.
 | Item | Status |
 |---|---|
 | M1 auth and profile | Built (address is stored; delivery time uses the city centre) |
-| M2 commerce API | Built |
-| M3 MCP server | Built; not yet checked in a real MCP client |
+| M2 commerce API | Built; filters and order status changes not fully tested |
+| M3 MCP server | Built; checked with MCP Inspector on the live link |
 | M4 Genie | Built; see eval results for behaviour with Gemini |
 | M5 guardrails | Built, unit tested |
-| M6 evals | Script built; results in EVAL_RESULTS.md after a run |
-| G1 streaming and tool trace | Built |
+| M6 evals | 26/30 on 30 intents; see below |
+| G1 streaming and tool trace | Tool trace built; word-by-word streaming not verified |
 | G2, G3, bonus | Not built |
 
 ## Choices
