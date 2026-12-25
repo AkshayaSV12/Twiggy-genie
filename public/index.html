@@ -1,4 +1,4 @@
-<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Twiggy Genie</title>
+﻿<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Twiggy Genie</title>
 <style>
 :root{color-scheme:light dark;--bg:#fff7ed;--card:#fff;--ink:#2b1b12;--line:#fed7aa;--brand:linear-gradient(100deg,#ea580c,#db2777)}
 @media(prefers-color-scheme:dark){:root{--bg:#1c120d;--card:#2a1c15;--ink:#fdeee2;--line:#5b3a26}}
@@ -67,6 +67,6 @@ $('usual').onclick=()=>{$('say').value='order my usual';send()};
 $('locate').onclick=()=>navigator.geolocation.getCurrentPosition(p=>{pos={lat:p.coords.latitude,lng:p.coords.longitude};$('locate').textContent='📍 Location saved'},()=>{$('locate').textContent='Location not allowed'});
 const Speech=window.SpeechRecognition||window.webkitSpeechRecognition;
 if(!Speech)$('mic').hidden=true;
-$('mic').onclick=()=>{const r=new Speech();r.lang='en-IN';r.onresult=e=>{$('say').value=e.results[0][0].transcript;spoken=true;send()};r.start()};
+$('mic').onclick=()=>{const r=new Speech();r.lang='en-IN';$('say').value='';r.onresult=e=>{$('say').value=Array.from(e.results,x=>x[0].transcript).join('')};r.onend=()=>{if($('say').value){spoken=true;send()}};r.start()};
 $('login').onclick=()=>auth('/api/login');$('signup').onclick=()=>auth('/api/signup');$('send').onclick=send;$('say').onkeydown=e=>{if(e.key==='Enter')send()};
 </script>
