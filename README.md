@@ -24,7 +24,7 @@ POST /api/cart, /api/orders/preview, /api/orders, /api/orders/:id/cancel.
 | M3 MCP server | Built; checked with MCP Inspector on the live link |
 | M4 Genie | Built; see eval results for behaviour with Gemini |
 | M5 guardrails | Built, unit tested |
-| M6 evals | 26/30 on 30 intents; see below |
+| M6 evals | 25/30 on 30 intents; see below |
 | G1 streaming and tool trace | Tool trace built; word-by-word streaming not verified |
 | G2 usual order | Built |
 | G3 live tracking (SSE) | Built |
